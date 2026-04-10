@@ -1,0 +1,117 @@
+import javafx.application.Application;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class BookingsGUI extends Application {
+
+    private List<Booking> allData = new ArrayList<>();
+    private ListView<String> leftList = new ListView<>();
+    private ListView<String> rightList = new ListView<>();
+    private ComboBox<String> typeCombo = new ComboBox<>();
+    private Label statusLabel = new Label("Ready [cite: 120]");
+
+    @Override
+    public void start(Stage stage) {
+        stage.setTitle("BookingsGUI [cite: 94]");
+
+        // Menü [cite: 96]
+        MenuBar menuBar = new MenuBar();
+        Menu fileMenu = new Menu("Fájl");
+        MenuItem openItem = new MenuItem("Megnyitás");
+        openItem.setAccelerator(KeyCombination.keyCombination("Ctrl+O"));
+        openItem.setOnAction(e -> openFile(stage));
+        MenuItem exitItem = new MenuItem("Kilépés");
+        exitItem.setOnAction(e -> stage.close());
+        fileMenu.getItems().addAll(openItem, new SeparatorMenuItem(), exitItem);
+        menuBar.getMenus().add(fileMenu);
+
+        // Kategória választó [cite: 97]
+        typeCombo.getItems().addAll("Lakosztály", "Egyéb");
+        typeCombo.setValue("Lakosztály");
+        typeCombo.setOnAction(e -> updateDisplay());
+
+        // Elrendezés [cite: 98, 99, 100]
+        leftList.setPrefSize(200, 300);
+        rightList.setPrefSize(400, 300);
+        HBox.setHgrow(leftList, Priority.ALWAYS);
+        HBox.setHgrow(rightList, Priority.ALWAYS);
+
+        leftList.getSelectionModel().selectedItemProperty().addListener((obs, old, val) -> showDetails(val));
+
+        VBox top = new VBox(menuBar, new HBox(10, new Label("Room Type:"), typeCombo));
+        top.setPadding(new Insets(5));
+        
+        HBox center = new HBox(15, leftList, rightList);
+        center.setPadding(new Insets(10));
+
+        BorderPane root = new BorderPane(center);
+        root.setTop(top);
+        root.setBottom(statusLabel);
+
+        stage.setScene(new Scene(root, 700, 500));
+        stage.show();
+    }
+
+    private void openFile(Stage stage) {
+        FileChooser fc = new FileChooser();
+        File file = fc.showOpenDialog(stage);
+        if (file != null) {
+            try {
+                allData = Files.lines(file.toPath()).skip(1).map(Booking::new).collect(Collectors.toList());
+                updateDisplay();
+                statusLabel.setText("Adatok betöltve.");
+            } catch (Exception ex) { statusLabel.setText("Hiba!"); }
+        }
+    }
+
+    private void updateDisplay() {
+        leftList.getItems().clear();
+        if ("Lakosztály".equals(typeCombo.getValue())) {
+            // Lakosztály: Név és kor növekvőben [cite: 107]
+            leftList.setItems(FXCollections.observableArrayList(
+                allData.stream()
+                    .filter(b -> b.getRoomType().equals("Lakosztály"))
+                    .sorted(Comparator.comparing(Booking::getGuestName))
+                    .map(Booking::toString)
+                    .collect(Collectors.toList())
+            ));
+        } else {
+            // Egyéb: Szobatípusok ABC sorrendben [cite: 111]
+            leftList.setItems(FXCollections.observableArrayList(
+                allData.stream()
+                    .map(Booking::getRoomType)
+                    .distinct()
+                    .sorted()
+                    .collect(Collectors.toList())
+            ));
+        }
+    }
+
+    private void showDetails(String selected) {
+        if (selected == null) return;
+        if ("Lakosztály".equals(typeCombo.getValue())) {
+            // Vendég szolgáltatásai [cite: 107]
+            allData.stream().filter(b -> b.toString().equals(selected)).findFirst()
+                .ifPresent(b -> rightList.setItems(FXCollections.observableArrayList(b.getServices())));
+        } else {
+            // Szobatípushoz tartozó vendégek [cite: 113]
+            rightList.setItems(FXCollections.observableArrayList(
+                allData.stream().filter(b -> b.getRoomType().equals(selected))
+                    .map(Booking::getGuestName).collect(Collectors.toList())
+            ));
+        }
+    }
+}
+

@@ -1,0 +1,95 @@
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class Booking {
+    private String guestName;
+    private int age;
+    private String roomType;
+    private List<String> services;
+
+    public Booking(String line) {
+        // A CSV pontosvesszővel elválasztott [cite: 30]
+        String[] parts = line.split(";");
+        this.guestName = parts[0];
+        this.age = Integer.parseInt(parts[1]);
+        this.roomType = parts[2];
+        // A szolgáltatások vesszővel elválasztva, a "-" jel üres listát jelent [cite: 30]
+        this.services = Arrays.stream(parts[3].split(","))
+                .map(String::trim)
+                .filter(s -> !s.equals("-") && !s.isEmpty())
+                .collect(Collectors.toList());
+    }
+
+    public String getGuestName() { return guestName; }
+    public int getAge() { return age; }
+    public String getRoomType() { return roomType; }
+    public List<String> getServices() { return services; }
+
+    @Override
+    public String toString() {
+        return guestName + " (" + age + ")";
+    }
+}
+
+
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.*;
+import java.util.stream.Collectors;
+
+public class BookingsCLI {
+    public static void main(String[] args) {
+        List<Booking> bookings = new ArrayList<>();
+        System.out.println("BookingsCLI [cite: 44]");
+
+        // 1. Beolvasás [cite: 32, 33]
+        try {
+            bookings = Files.lines(Paths.get("bookings.csv"))
+                    .skip(1) // Fejléc kihagyása [cite: 30]
+                    .map(Booking::new)
+                    .collect(Collectors.toList());
+            System.out.println("1) Beolvasás\nbookings.csv feldolgozás [cite: 45, 46]");
+            System.out.println("Beolvasott rekordok száma: " + bookings.size() + " [cite: 47]");
+        } catch (IOException e) {
+            System.err.println("Hiba a fájlkezelés során.");
+        }
+
+        // 2. Leghosszabb nevű vendég [cite: 33, 48]
+        System.out.println("\n2) Leghosszabb nevű vendég");
+        bookings.stream()
+                .max(Comparator.comparingInt(b -> b.getGuestName().length()))
+                .ifPresent(b -> System.out.println("Vendég: " + b.getGuestName() + ", szobatípus: " + b.getRoomType() + " [cite: 49]"));
+
+        // 3. 30 évnél fiatalabbak életkor szerint csökkenőben [cite: 34, 50]
+        System.out.println("\n3) 30 évnél fiatalabb vendégek");
+        bookings.stream()
+                .filter(b -> b.getAge() < 30)
+                .sorted(Comparator.comparingInt(Booking::getAge).reversed())
+                .forEach(b -> System.out.println(b.getGuestName() + " " + b.getAge() + " [cite: 51, 52]"));
+
+        // 5. Átlagéletkor függvény és a legközelebbi [cite: 37, 57]
+        double avgAge = getAverageAge(bookings);
+        System.out.printf("Vendégek átlagéletkora: %.1f [cite: 58]\n", avgAge);
+        
+        bookings.stream()
+                .min(Comparator.comparingDouble(b -> Math.abs(b.getAge() - avgAge)))
+                .ifPresent(b -> System.out.println("Átlaghoz legközelebb álló: " + b.getGuestName() + " (" + b.getAge() + " év) [cite: 59]"));
+
+        // 6. Szobatípusonkénti létszám növekvőben, tabulátorral elválasztva [cite: 38, 39, 40]
+        System.out.println("\n6) Szobatípusonkénti létszám");
+        String stats = bookings.stream()
+                .collect(Collectors.groupingBy(Booking::getRoomType, Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.comparingByValue())
+                .map(e -> e.getKey() + " " + e.getValue())
+                .collect(Collectors.joining("\t")); // Csak az elemek között van tab [cite: 40]
+        System.out.println(stats);
+    }
+
+    public static double getAverageAge(List<Booking> list) {
+        return list.stream().mapToInt(Booking::getAge).average().orElse(0);
+    }
+}
